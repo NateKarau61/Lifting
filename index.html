@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Our Lifts</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#1d4e89">
+<style>
+:root{color-scheme:light dark;--bg:#eef0f2;--card:#fff;--ink:#171a1f;--line:#c5cad1;--blue:#1d4e89;--red:#b3262d}
+@media(prefers-color-scheme:dark){:root{--bg:#15181d;--card:#20252c;--ink:#eef0f2;--line:#3b424c;--blue:#3f7cc4;--red:#d9545a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;min-height:48px}
+input,select{width:100%;min-width:0}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+.who button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.who.two button.on{background:var(--red);border-color:var(--red)}
+h1{font-size:28px;margin:0 0 8px}h2{font-size:18px;margin:24px 0 8px}
+.big{font-size:32px;text-align:center;font-weight:700}
+#save{width:100%;background:var(--ink);color:var(--bg);font-weight:700}
+li{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+ul{list-style:none;padding:0;margin:0}
+</style></head><body>
+<h1>Our Lifts</h1>
+<div class="row who" id="who"><button></button><button></button></div>
+<div class="row"><select id="ex" aria-label="Exercise"></select><button id="add" style="flex:0 0 auto">New exercise</button></div>
+<p id="last"></p>
+<div class="row"><label>Weight<input id="w" class="big" type="number" inputmode="decimal" min="0" step="any"></label><label>Reps<input id="r" class="big" type="number" inputmode="numeric" min="1"></label></div>
+<div class="row"><button data-d="-5">−5</button><button data-d="5">+5</button><button id="unit"></button></div>
+<button id="save">Log set</button>
+<div class="row"><button data-t="60">Rest 1:00</button><button data-t="120">2:00</button><button data-t="180">3:00</button></div>
+<div class="big" id="timer" role="status"></div>
+<h2>History</h2><ul id="log"></ul>
+<h2>Settings</h2>
+<div class="row"><button id="names">Rename lifters</button></div>
+<div class="row"><button id="exp">Back up</button><button id="imp">Restore</button></div>
+<input id="file" type="file" accept=".json" hidden>
+<script>
+const $=s=>document.querySelector(s),KEY='ourlifts';
+let db={names:['Me','Partner'],ex:['Squat','Bench press','Deadlift','Overhead press','Barbell row'],unit:'lb',sets:[],who:0};
+try{Object.assign(db,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this phone.')}};
+const kg=s=>s.u==='lb'?s.w*0.4536:s.w;
+const fmt=s=>`${s.w} ${s.u} × ${s.r}`;
+function draw(){
+  [...$('#who').children].forEach((b,i)=>{b.textContent=db.names[i];b.className=i===db.who?'on':''});
+  $('#who').classList.toggle('two',db.who===1);
+  const cur=$('#ex').value||db.ex[0];
+  $('#ex').replaceChildren(...db.ex.map(n=>new Option(n)));
+  $('#ex').value=db.ex.includes(cur)?cur:db.ex[0];
+  $('#unit').textContent=db.unit;
+  const mine=db.sets.filter(s=>s.who===db.who);
+  const same=mine.filter(s=>s.ex===$('#ex').value);
+  const best=same.reduce((a,s)=>!a||kg(s)>kg(a)?s:a,null);
+  $('#last').textContent=same.length?`Last: ${fmt(same.at(-1))}. Heaviest: ${fmt(best)}.`:'No sets yet. Log your first one.';
+  $('#log').replaceChildren(...mine.slice(-40).reverse().map(s=>{
+    const li=document.createElement('li'),t=document.createElement('span'),x=document.createElement('button');
+    t.textContent=`${new Date(s.t).toLocaleDateString()}  ${s.ex}: ${fmt(s)}`;
+    x.textContent='Delete';
+    x.onclick=()=>{if(confirm('Delete this set?')){db.sets.splice(db.sets.indexOf(s),1);store();draw()}};
+    li.append(t,x);return li}));
+}
+[...$('#who').children].forEach((b,i)=>b.onclick=()=>{db.who=i;store();draw()});
+$('#ex').onchange=draw;
+$('#add').onclick=()=>{const n=(prompt('Exercise name')||'').trim();if(n){if(!db.ex.includes(n))db.ex.push(n);store();draw();$('#ex').value=n;draw()}};
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>$('#w').value=Math.max(0,(+$('#w').value||0)+ +b.dataset.d));
+$('#unit').onclick=()=>{db.unit=db.unit==='lb'?'kg':'lb';store();draw()};
+$('#save').onclick=()=>{const w=+$('#w').value,r=+$('#r').value;
+  if($('#w').value===''||w<0||r<1)return alert('Enter a weight and at least 1 rep.');
+  db.sets.push({who:db.who,ex:$('#ex').value,w,r,u:db.unit,t:Date.now()});store();draw()};
+let tick;
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
+  clearInterval(tick);const end=Date.now()+b.dataset.t*1000;
+  const run=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));
+    $('#timer').textContent=s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Go lift';
+    if(!s){clearInterval(tick);navigator.vibrate?.(400)}};
+  run();tick=setInterval(run,500)});
+$('#names').onclick=()=>{db.names=db.names.map((n,i)=>(prompt(`Name for lifter ${i+1}`,n)||n).trim());store();draw()};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='lifts-backup.json';a.click()};
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());
+  if(!Array.isArray(d.sets)||!Array.isArray(d.ex)||!Array.isArray(d.names))throw 0;
+  if(confirm('Replace everything on this phone with the backup?')){db=d;store();draw()}}catch(x){alert('That is not a lifts backup file.')}
+  e.target.value=''};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+draw();
+</script></body></html>
