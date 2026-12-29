@@ -129,5 +129,20 @@ function notes(){db.journal??=[];return[h('My notes'),...area('Goals, soreness, 
 const guide=()=>[h('New to lifting?'),p('A rep is one lift. A set is a group of reps done without stopping.'),p('Start with Full body, 2 or 3 days a week, with a rest day between.'),p('Do a few easy warm-up reps first. Pick a weight that leaves you 2 or 3 good reps in the tank.'),p('Add reps before adding weight.'),p('Stop if you feel sharp pain, chest pain or dizziness. Ask a coach to check your form.'),h('How to do each lift'),...Object.entries(HOW).flatMap(([n,t])=>[el('b',{textContent:n}),p(t)])];
 views.Lift=()=>{const all=full(),pages={Train:train,Notes:notes,Guide:guide,'All tools':()=>all};
 return[grid(...Object.keys(pages).map(n=>btn(n,()=>{sub=n;build=null;draw()},sub===n))),...pages[sub]()]};
+document.head.append(el('style',{textContent:`
+body{max-width:820px;margin:0 auto;padding-left:88px;background:linear-gradient(160deg,#121a33,#0d1117 45%,#1b1030) fixed;font-family:system-ui,sans-serif}
+#tabs{position:fixed;left:0;top:0;bottom:0;width:78px;margin:0;display:flex;flex-direction:column;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 6px;background:#0a0f1d;border-right:1px solid #2b3848;overflow-y:auto;z-index:2}
+#tabs button{flex:none;font-size:12px;padding:8px 0;border:0;background:none;border-radius:14px}#tabs b{display:block;font-size:24px}#tabs button.on{background:linear-gradient(135deg,#06b6d4,#7c3aed)}
+header{font-size:26px;font-weight:800;margin:4px 0 10px;background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);-webkit-background-clip:text;color:transparent}
+button{border-radius:14px;font-weight:600}button.on{background:linear-gradient(135deg,#0891b2,#6d28d9);border-color:transparent;color:#fff}
+input,select{border-radius:12px}h2{border-left:5px solid #22d3ee;padding-left:10px}h2:nth-of-type(even){border-color:#f472b6}
+.card{border-radius:16px;border-top:4px solid #22d3ee}.card:nth-child(4n+2){border-top-color:#a78bfa}.card:nth-child(4n+3){border-top-color:#f472b6}.card:nth-child(4n){border-top-color:#fbbf24}
+.grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}summary{padding:14px;border-radius:14px;background:#1c2740;font-weight:700;margin-top:16px}`}));
+$('#who').before(el('header',{textContent:'💪 Our Lifts'}));
+const home2=views.Home;views.Home=()=>{const k=home2(),i=k.findIndex(x=>x.textContent==='This week');return i<0?k:[...k.slice(0,i),el('details',{},el('summary',{textContent:'See charts, records and activity'}),...k.slice(i))]};
+const groups={Home:['🏠',['Home']],Lift:['🏋️',['Lift']],Body:['⚖️',['Body']],Food:['🍎',['Food']],Progress:['📈',['Stats','Progress','Plan','Workouts']],More:['⚙️',['More']]};
+const titles={Stats:'Summary',Progress:'Goals',Plan:'Calendar',Workouts:'History'},draw2=draw;
+draw=()=>{draw2();$('#tabs').replaceChildren(...Object.entries(groups).map(([n,[icon,v]])=>{const b=btn(n,()=>{tab=v[0];draw()},v.includes(tab));b.prepend(el('b',{textContent:icon,ariaHidden:'true'}));return b}));
+if(groups.Progress[1].includes(tab))$('#m').prepend(grid(...groups.Progress[1].map(v=>btn(titles[v],()=>{tab=v;draw()},tab===v))))};
 tab='Home';init();draw();
 })();
