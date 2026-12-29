@@ -1,8 +1,8 @@
 // Added features. Uses the same saved data as index.html.
 (()=>{
 document.head.append(el('style',{textContent:`:root{color-scheme:dark;--bg:#0d1117;--card:#161d27;--ink:#eaf2f8;--line:#2b3848}body{--c:#0e7490;max-width:760px}
-#tabs{flex-wrap:wrap}#tabs>*{flex:1 0 18%}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.card b{display:block;font-size:24px;color:#22d3ee}progress{accent-color:#22d3ee}`}));
-const init=()=>{db.weights??=[];db.food??=[];db.prof??={0:{start:265,goal:225}};db.prof[db.who]??={}};
+html,body{overflow-x:hidden}.row>*{min-width:0}p,.item span,.card{overflow-wrap:anywhere}#tabs{display:grid;grid-template-columns:repeat(5,1fr);margin-bottom:16px}#tabs button{padding:8px 2px;font-size:14px}h2{margin-top:28px}#toast:not(:empty){position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:20%;right:20%;text-align:center;background:#22d3ee;color:#06141a;padding:10px;border-radius:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.card b{display:block;font-size:24px;color:#22d3ee}progress{accent-color:#22d3ee}`}));
+const init=()=>{db.weights??=[];db.food??=[];db.prof??={0:{start:265,goal:225}};db.prof[db.who]??={};db.done??={};if(db.names[0]==='Me')db.names[0]='Nate';if(db.names[1]==='Partner')db.names[1]='Bridgette'};
 const today=()=>day(Date.now()),num=(q,d)=>{const v=ask(q,d??'');if(v==='')return d;const n=Number(v);if(!(n>=0&&n<100000)){alert('Enter a number, 0 or more.');return d}return n};
 const card=(t,v)=>el('div',{className:'card'},t,el('b',{textContent:v})),grid=(...k)=>el('div',{className:'grid'},...k);
 const e1=s=>Math.round(s.w*(1+(s.r-1)/30));
@@ -18,13 +18,29 @@ function streak(){let{m,n}=week(),g=db.week[db.who],k=n>=g?1:0;for(;;){m.setDate
 const food=()=>mine(db.food).find(f=>f.d===today());
 const F=[['cal','Calories'],['pro','Protein (g)'],['carb','Carbs (g)'],['fat','Fat (g)'],['water','Water (oz)']];
 const bars=()=>F.flatMap(([k,n])=>{const v=food()?.[k]||0,t=db.prof[db.who]['t'+k];return[p(`${n}: ${v}${t?' of '+t:' (no target set)'}`),el('progress',{max:t||1,value:t?v:0})]});
-const home=()=>{init();const P=db.prof[db.who],w=weights(),now=w.at(-1)?.lb,f=food(),{n}=week();
-return[h('Dashboard'),grid(card('Current weight',now?now+' lb':'Not logged'),card('Start weight',P.start?P.start+' lb':'Not set'),card('Goal weight',P.goal?P.goal+' lb':'Not set'),
-card('Total lost',now&&P.start?+(P.start-now).toFixed(1)+' lb':'–'),card('Workouts this week',`${n} of ${db.week[db.who]}`),card('Streak',streak()+' weeks'),card('Calories today',f?.cal||0),card('Protein today',(f?.pro||0)+' g')),
-el('progress',{max:db.week[db.who],value:n,ariaLabel:'Weekly training progress'}),
-row(btn('Set start and goal weight',()=>{P.start=num('Starting weight (lb)',P.start);P.goal=num('Goal weight (lb)',P.goal);save()})),
-chart(w.map(x=>x.lb),'Weight (lb)'),row(sel(db.ex,ex,v=>{ex=v;draw()},'Exercise')),chart(strength(ex),`${ex} estimated 1-rep max (${db.unit})`),
-h('Recent records'),...(records().slice(0,5).map(s=>p(`${s.ex}: ${fmt(s)}`))),records().length?'':p('Beat a previous best and it appears here.')]};
+const addWeight=()=>{init();const lb=num('Body weight today (lb)');if(lb){db.weights.push({who:db.who,t:Date.now(),lb,m:''});save()}};
+const addFood=()=>{init();const c=num('Calories to add'),g=num('Protein to add (g)');if(c===undefined&&g===undefined)return;let f=food();if(!f){f={who:db.who,d:today(),cal:0,pro:0,carb:0,fat:0,water:0};db.food.push(f)}f.cal+=c||0;f.pro+=g||0;save()};
+const start=()=>{db.start[db.who]??=Date.now();tab='Lift';save()};
+function cols(vals,label){if(!vals.some(v=>v))return p(label+': nothing logged in the last 8 weeks.');const hi=Math.max(...vals),d=el('div',{className:'card'});
+d.innerHTML=`<svg viewBox="0 0 300 120" preserveAspectRatio="none">${vals.map((v,i)=>`<rect x="${i*38+2}" y="${120-v/hi*115}" width="30" height="${v/hi*115}" fill="#22d3ee"/>`).join('')}</svg>`;
+d.prepend(`${label}, last 8 weeks (oldest to now): ${vals.map(Math.round).join(', ')}`);return d}
+const weeks=()=>[...Array(8)].map((_,i)=>{const m=monday(new Date());m.setDate(m.getDate()-7*(7-i));return m});
+const home=()=>{init();const P=db.prof[db.who],w=weights(),cur=w.at(-1)?.lb,prev=w.at(-2)?.lb,{m,n}=week(),goal=db.week[db.who],lb=v=>v===undefined?'–':+v.toFixed(1)+' lb';
+const pct=cur&&P.start>P.goal&&P.goal?Math.round(Math.max(0,Math.min(1,(P.start-cur)/(P.start-P.goal)))*100):null;
+const wk=w.filter(x=>inWeek(x.t,m)),fd=mine(db.food).filter(x=>inWeek(x.d,m)),avg=k=>fd.length?Math.round(fd.reduce((a,x)=>a+x[k],0)/fd.length):0;
+const sets=mine(db.sets),recent=[...sets.slice(-5).map(x=>[x.t,`Set: ${x.ex} ${fmt(x)}`]),...w.slice(-5).map(x=>[x.t,`Weight: ${x.lb} lb`]),...mine(db.cardio).slice(-5).map(x=>[x.t,`${x.type}: ${x.min} min`]),...mine(db.food).slice(-5).map(x=>[Date.parse(x.d),`Food: ${x.cal} cal, ${x.pro} g protein`]),...mine(db.workouts).slice(-5).map(x=>[x.t,`Workout finished: ${x.min} min`])].sort((a,b)=>b[0]-a[0]).slice(0,6);
+return[h(db.names[db.who]+'’s dashboard'),row(btn(db.start[db.who]?'Return to workout':'Start Workout',start,true)),row(btn('Log Weight',addWeight),btn('Log Food',addFood)),
+p(`Workouts this week: ${n} of ${goal}${n>=goal?' ✓ Goal met':''}. Streak: ${streak()} weeks.`),el('progress',{max:goal,value:n}),
+h('Weight'),w.length?'':p('No weigh-ins yet. Tap Log Weight to add your first.'),
+grid(card('Most recent',lb(cur)),card('Previous',lb(prev)),card('Start',lb(P.start)),card('Goal',lb(P.goal)),card('Total lost',cur&&P.start?lb(P.start-cur):'–'),card('Left to goal',cur&&P.goal?lb(Math.max(0,cur-P.goal)):'–')),
+p(pct===null?'Set start and goal weights and log a weigh-in to see progress.':pct+'% of the way to your goal'),el('progress',{max:100,value:pct||0}),
+row(btn('Set start and goal weight',()=>{P.start=num('Starting weight (lb)',P.start);P.goal=num('Goal weight (lb)',P.goal);save()})),chart(w.map(x=>x.lb),'Weight (lb)'),
+h('This week'),grid(card('Workouts',n),card('Weight change',wk.length>1?lb(wk.at(-1).lb-wk[0].lb):'–'),card('Avg calories',avg('cal')),card('Avg protein',avg('pro')+' g'),card('Calories today',food()?.cal||0),card('Protein today',(food()?.pro||0)+' g')),
+h('Strength'),row(sel(db.ex,ex,v=>{ex=v;draw()},'Exercise')),chart(strength(ex),`${ex} estimated 1-rep max (${db.unit})`),
+cols(weeks().map(m=>[...days(db.who)].filter(x=>inWeek(x,m)).length),'Workout days'),
+cols(weeks().map(m=>sets.filter(x=>inWeek(x.t,m)).reduce((a,x)=>a+kg(x)*x.r,0)/(db.unit==='lb'?.4536:1)),`Volume (${db.unit})`),
+h('Recent records'),...records().slice(0,5).map(x=>p(`${x.ex}: ${fmt(x)}`)),records().length?'':p('Beat a previous best and it appears here.'),
+h('Recent activity'),...(recent.length?recent.map(([t,x])=>p(`${new Date(t).toLocaleDateString()} · ${x}`)):[p('Nothing yet. Start a workout or log your weight.')])]};
 const Body=()=>{init();const w=weights(),m=monday(new Date()),wk=w.filter(x=>inWeek(x.t,m));
 const edit=x=>{const n=x||{who:db.who,t:Date.now()},lb=num('Body weight (lb)',n.lb);if(!lb)return;n.lb=lb;n.m=ask('Measurements (waist, chest, arms, thighs)',n.m||'');
 const d=ask('Date (YYYY-MM-DD)',new Date(n.t).toLocaleDateString('en-CA'));const t=new Date(d+'T12:00').getTime();if(t)n.t=t;x||db.weights.push(n);save()};
@@ -45,8 +61,15 @@ p('Muscles trained: '+(Object.entries(mus).map(([g,n])=>`${g} ${n} sets`).join('
 h('Personal records'),row(sel(db.ex,ex,v=>{ex=v;draw()},'Exercise')),p(all.length?`Heaviest: ${fmt(heaviest(all))}. Best estimated 1-rep max: ${Math.max(...all.map(e1))} ${heaviest(all).u}.`:'No sets yet.'),
 ...Object.entries(reps).map(([k,r])=>p(`Most reps at ${k}: ${r}`)),chart(strength(ex),'Estimated 1-rep max'),row(btn('Export workouts (CSV)',csv))]};
 const old={...views},lift=old.Lift;Object.keys(views).forEach(k=>delete views[k]);
-Object.assign(views,{Home:home,Lift:()=>[row(btn('Rest 90 sec',()=>rest(90)),btn('Custom rest',()=>{const n=num('Seconds');if(n>0)rest(n)})),...lift()],Body,Food,Stats,Plan:old.Plan,Progress:old.Progress,Workouts:old.Workouts,More:old.More});
+Object.assign(views,{Home:home,Lift:()=>{init();const st=db.start[db.who],done=st?db.done[db.who]?.st===st?db.done[db.who].list:[]:[];return[
+st?p(`Completed: ${done.join(', ')||'none yet'}`):p('Tap Start workout, choose an exercise, then log each set.'),
+st?row(btn(done.includes(ex)?ex+' ✓ completed':'Mark '+ex+' complete',()=>{db.done[db.who]={st,list:[...new Set([...done,ex])]};save()}),btn('Discard timer',()=>{if(confirm('Stop this workout timer? Logged sets are kept.')){delete db.start[db.who];save()}})):'',
+row(btn('Rest 90 sec',()=>rest(90)),btn('Custom rest',()=>{const n=num('Seconds');if(n>0)rest(n)})),...lift()]},Body,Food,Stats,Plan:old.Plan,Progress:old.Progress,Workouts:old.Workouts,More:old.More});
 let audio,bell;const timer=rest;
 rest=sec=>{timer(sec);clearTimeout(bell);try{audio??=new AudioContext();audio.resume();bell=setTimeout(()=>{const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.6)},sec*1000)}catch(e){}};
+const bar=el('div',{id:'bar'}),note=el('div',{id:'toast',role:'status'});$('#m').before(bar);document.body.append(note);
+const view=draw,keep=save;let hide,snap=JSON.stringify({...db,who:0});
+draw=()=>{view();bar.replaceChildren(db.start[db.who]&&tab!=='Lift'?btn('Workout in progress: tap to return',()=>{tab='Lift';draw()},true):'')};
+save=()=>{keep();const n=JSON.stringify({...db,who:0});if(n!==snap&&localStorage.getItem(KEY)===JSON.stringify(db)){note.textContent='Saved ✓';clearTimeout(hide);hide=setTimeout(()=>note.textContent='',2000)}snap=n};
 tab='Home';init();draw();
 })();

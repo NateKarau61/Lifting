@@ -22,7 +22,7 @@ let db=structuredClone(base);
 try{Object.assign(db,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 let tab='Lift',ex=db.ex[0],tpl='',pair='',w='',r='',eff='',tick,end=0;
 const $=s=>document.querySelector(s),day=t=>new Date(t).toDateString(),kg=s=>s.u==='lb'?s.w*.4536:s.w,fmt=s=>`${s.w} ${s.u} × ${s.r}`;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this phone.')}draw()};
+let save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this phone.')}draw()};
 function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const h=t=>el('h2',{},t),p=t=>el('p',{},t),row=(...k)=>el('div',{className:'row'},...k),btn=(t,f,on)=>el('button',{textContent:t,onclick:f,className:on?'on':''});
 function sel(list,val,f,label){const s=el('select',{ariaLabel:label},...list.map(n=>new Option(n||label,n)));s.value=val;s.onchange=()=>f(s.value);return s}
