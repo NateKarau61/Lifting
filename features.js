@@ -2,7 +2,9 @@
 (()=>{
 document.head.append(el('style',{textContent:`:root{color-scheme:dark;--bg:#0d1117;--card:#161d27;--ink:#eaf2f8;--line:#2b3848}body{--c:#0e7490;max-width:760px}
 html,body{overflow-x:hidden}.row>*{min-width:0}p,.item span,.card{overflow-wrap:anywhere}#tabs{display:grid;grid-template-columns:repeat(5,1fr);margin-bottom:16px}#tabs button{padding:8px 2px;font-size:14px}h2{margin-top:28px}#toast:not(:empty){position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:20%;right:20%;text-align:center;background:#22d3ee;color:#06141a;padding:10px;border-radius:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.card b{display:block;font-size:24px;color:#22d3ee}progress{accent-color:#22d3ee}`}));
-const init=()=>{db.weights??=[];db.food??=[];db.prof??={0:{start:265,goal:225}};db.prof[db.who]??={};db.done??={};if(!db.presets){db.presets=1;
+const init=()=>{db.weights??=[];db.food??=[];db.prof??={0:{start:265,goal:225}};db.prof[db.who]??={};db.done??={};db.warm??=[];db.live??={};db.restPref??={};db.tpls??={};db.tpls[db.who]??=structuredClone(db.tpl);db.tpl=db.tpls[db.who];
+if(!db.more?.[db.who]){(db.more??={})[db.who]=1;for(const[n,l]of Object.entries({Upper:['Bench press','Barbell row','Overhead press','Lat pulldown'],Lower:['Squat','Romanian deadlift','Leg press','Calf raise'],'Chest and Triceps':['Bench press','Incline dumbbell press','Triceps pushdown'],'Back and Biceps':['Barbell row','Lat pulldown','Biceps curl'],Shoulders:['Overhead press','Lateral raise']})){db.tpl[n]??=l;l.forEach(x=>{if(!db.ex.includes(x)){db.ex.push(x);db.groups[x]??=x==='Lateral raise'?'Shoulders':'Other'}})}}
+if(tpl&&!db.tpl[tpl])tpl='';if(!db.presets){db.presets=1;
 for(const[name,old,list]of[['Push','Bench press,Overhead press',[['Bench press','Chest'],['Overhead press','Shoulders'],['Incline dumbbell press','Chest'],['Triceps pushdown','Arms']]],['Pull','Deadlift,Barbell row',[['Deadlift','Back'],['Barbell row','Back'],['Lat pulldown','Back'],['Biceps curl','Arms']]],['Legs','Squat',[['Squat','Legs'],['Romanian deadlift','Legs'],['Leg press','Legs'],['Calf raise','Legs']]],['Full body','',[['Squat','Legs'],['Bench press','Chest'],['Barbell row','Back'],['Overhead press','Shoulders']]]]){
 if(db.tpl[name]&&String(db.tpl[name])!==old)continue;db.tpl[name]=list.map(([x,g])=>{db.ex.includes(x)||db.ex.push(x);db.groups[x]??=g;return x})}}if(db.names[0]==='Me')db.names[0]='Nate';if(db.names[1]==='Partner')db.names[1]='Bridgette'};
 const today=()=>day(Date.now()),num=(q,d)=>{const v=ask(q,d??'');if(v==='')return d;const n=Number(v);if(!(n>=0&&n<100000)){alert('Enter a number, 0 or more.');return d}return n};
@@ -76,5 +78,36 @@ const bar=el('div',{id:'bar'}),note=el('div',{id:'toast',role:'status'});$('#m')
 const view=draw,keep=save;let hide,snap=JSON.stringify({...db,who:0});
 draw=()=>{view();bar.replaceChildren(db.start[db.who]&&tab!=='Lift'?btn('Workout in progress: tap to return',()=>{tab='Lift';draw()},true):'')};
 save=()=>{keep();const n=JSON.stringify({...db,who:0});if(n!==snap&&localStorage.getItem(KEY)===JSON.stringify(db)){note.textContent='Saved ✓';clearTimeout(hide);hide=setTimeout(()=>note.textContent='',2000)}snap=n};
+let build=null;const base2=views.Lift;
+const field=(label,o,k)=>el('label',{},label,el('input',{type:'number',inputMode:'decimal',ariaLabel:label,value:o[k]??'',oninput:e=>o[k]=e.target.value}));
+views.Lift=()=>{init();db.plan??={};const mineP=db.plan[db.who]??={};
+if(build){const B=build;return[h('Build my workout'),el('label',{},'Workout name',el('input',{ariaLabel:'Workout name',value:B.name,oninput:e=>B.name=e.target.value})),
+p('Tick your lifts in the order you will do them. Weight is optional.'),
+...db.ex.flatMap(x=>{const o=B.t[x]??={...mineP[x]},on=B.list.includes(x);return[row(btn((on?'✓ '+(B.list.indexOf(x)+1)+'. ':'')+x,()=>{B.list=on?B.list.filter(y=>y!==x):[...B.list,x];draw()},on)),on?row(field(x+' sets',o,'s'),field(x+' reps',o,'r'),field(x+' weight',o,'w')):'']}),
+row(btn('Save workout',()=>{const n=B.name.trim();if(!n||!B.list.length)return alert('Enter a name and tick at least one lift.');
+if(db.tpl[n]&&!confirm('Replace the preset called '+n+'?'))return;db.tpl[n]=B.list;B.list.forEach(x=>mineP[x]={...B.t[x]});tpl=n;ex=B.list[0];w=r='';build=null;save()},true),btn('Cancel',()=>{build=null;draw()}))]}
+const t=mineP[ex],sets=Math.min(20,Math.floor(+t?.s||0)),reps=Math.floor(+t?.r||0),wt=w!==''?w:t?.w??'';
+return[row(btn('Build my own workout',()=>{build={name:'',list:[],t:{}};draw()},true)),
+sets>0&&reps>0?row(btn(`Log all ${sets} × ${reps} of ${ex}`,()=>{if(wt===''||!(+wt>=0))return alert('Enter the weight first.');
+db.start[db.who]??=Date.now();const now=Date.now();for(let i=0;i<sets;i++)db.sets.push({who:db.who,ex,w:+wt,r:reps,u:db.unit,e:'',t:now+i});save()},true)):'',...base2()]};
+const lift3=views.Lift;
+function next(){const all=mine(db.sets).filter(s=>s.ex===ex);if(!all.length)return null;
+const ds=[...new Set(all.map(s=>day(s.t)))],ses=d=>all.filter(s=>day(s.t)===d),last=ses(ds.at(-1)),top=heaviest(last),at=last.filter(s=>s.w===top.w),reps=Math.min(...at.map(s=>s.r)),best=a=>Math.max(...a.map(s=>kg(s)*(1+s.r/30)));
+const down=ds.length>1&&best(last)<best(ses(ds.at(-2)))*.97,hard=at.some(s=>+s.e>=10),step=top.u==='lb'?5:2.5;
+if(down||hard)return{w:top.w,r:reps,why:down?'Performance dipped last time, so repeat before adding more.':'That was a max effort, so repeat it.'};
+return reps>=12?{w:top.w+step,r:8,why:'You reached 12 reps, so add weight.'}:{w:top.w,r:reps+1,why:'Add one rep before adding weight.'}}
+views.Lift=()=>{const base=lift3();if(build)return base;const st=db.start[db.who],n=next();
+if(st&&db.live[db.who]?.st!==st)db.live[db.who]={st,off:0,at:0,note:''};const L=st?db.live[db.who]:null;
+const warm=mine(db.warm).filter(s=>s.ex===ex&&day(s.t)===today()),out=el('p',{}),P={t:w,b:db.unit==='lb'?45:20};
+const calc=()=>{let left=(P.t-P.b)/2,a=[];if(!(P.t>0)||left<0){out.textContent='Enter a total at least as heavy as the bar.';return}for(const q of db.unit==='lb'?[45,35,25,10,5,2.5]:[25,20,15,10,5,2.5,1.25])while(left>=q){a.push(q);left-=q}out.textContent='Each side: '+(a.join(' + ')||'empty')+(left?` (${left} short)`:'')};
+const inp=k=>el('input',{type:'number',inputMode:'decimal',ariaLabel:k==='t'?'Plate target':'Bar weight',placeholder:k==='t'?'Total weight':'Bar',value:P[k],oninput:e=>{P[k]=e.target.value;calc()}});
+return[L?row(btn(L.at?'Resume workout':'Pause workout',()=>{if(L.at){L.off+=Date.now()-L.at;L.at=0}else L.at=Date.now();save()},!!L.at),btn('Workout note',()=>{L.note=ask('Workout note',L.note);save()})):'',
+L?.note?p('Note: '+L.note):'',
+...(n?[p(`Suggested for ${ex}: ${n.w} ${db.unit} × ${n.r}. ${n.why}`),row(btn('Use suggestion',()=>{w=String(n.w);r=String(n.r);draw()}))]:[]),
+row(btn('Log as warm-up',()=>{if(w===''||!(+r>0))return alert('Enter weight and reps first.');db.warm.push({who:db.who,ex,w:+w,r:+r,u:db.unit,t:Date.now()});save()}),btn('Rest 30 sec',()=>rest(30)),btn(`Auto rest: ${db.restPref[db.who]||120}s`,()=>{const v=num('Rest after each set, in seconds',db.restPref[db.who]||120);if(v>0){db.restPref[db.who]=v;save()}})),
+warm.length?p('Warm-ups today: '+warm.map(fmt).join(', ')):'',...base,h('Plate calculator'),row(inp('t'),inp('b')),out]};
+views.Workouts=()=>{const list=mine(db.workouts).slice().reverse().map(x=>{const names=x.done.map(d=>d.split(': ')[0]).filter(d=>db.ex.includes(d));
+const c=el('div',{className:'card'},el('b',{textContent:`${new Date(x.t).toLocaleDateString()} · ${x.min} min`}),...x.done.map(p),row(btn('Repeat',()=>{if(!names.length)return alert('No lifts to repeat.');tpl='Repeat workout';db.tpl[tpl]=names;ex=names[0];tab='Lift';save()}),del(db.workouts,x)));return c});
+return[h('Workout history'),el('input',{placeholder:'Search exercise, note or date',ariaLabel:'Search workouts',oninput:e=>list.forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(e.target.value.toLowerCase()))}),...(list.length?list:[p('Finish a workout and it shows up here.')])]};
 tab='Home';init();draw();
 })();

@@ -40,7 +40,7 @@ if(t)t.textContent=s?`Rest ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:
 function logSet(){if(w===''||+w<0||+r<1)return alert('Enter a weight and at least 1 rep.');
 const s={who:db.who,ex,w:+w,r:+r,u:db.unit,e:eff,t:Date.now()},old=heaviest(mine(db.sets).filter(x=>x.ex===ex));db.start[db.who]??=s.t;db.sets.push(s);
 if(old&&kg(s)>kg(old))alert('New personal record: '+fmt(s));
-if(pair&&pair!==ex){const n=pair;pair=ex;ex=n;w=r=''}else rest(120);save()}
+if(pair&&pair!==ex){const n=pair;pair=ex;ex=n;w=r=''}else rest(db.restPref?.[db.who]||120);save()}
 const views={
 Lift(){const list=tpl?db.tpl[tpl]:db.ex;if(!list.includes(ex)&&ex!==pair)ex=list[0]||db.ex[0];
 const same=mine(db.sets).filter(s=>s.ex===ex),last=same.at(-1);let tip='';
@@ -51,7 +51,7 @@ const wu=+w||last?.w;
 const st=db.start[db.who];return[row(st?btn('Finish and save workout',finish,true):btn('Start workout',()=>{db.start[db.who]=Date.now();save()},true)),p(st?'Workout started at '+new Date(st).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''),
 row(sel(['',...Object.keys(db.tpl)],tpl,v=>{tpl=v;ex=(v?db.tpl[v]:db.ex)[0];draw()},'All exercises'),btn('Edit workout',()=>{const n=ask('Workout name',tpl);if(!n)return;const v=ask('Exercises, separated by commas',(db.tpl[n]||[]).join(', '));if(!v)return;const a=v.split(',').map(x=>x.trim()).filter(Boolean);a.forEach(x=>db.ex.includes(x)||db.ex.push(x));db.tpl[n]=a;tpl=n;save()})),
 row(sel(list.includes(ex)?list:[ex,...list],ex,v=>{ex=v;w=r='';draw()},'Exercise'),btn('New exercise',()=>{const n=ask('Exercise name');if(!n)return;db.ex.includes(n)||db.ex.push(n);db.groups[n]=ask('Muscle group (Legs, Back, Chest…)')||'Other';ex=n;tpl='';save()})),
-p(last?`Last: ${fmt(last)}. Heaviest: ${fmt(heaviest(same))}. ${tip}`:'No sets yet. Log your first one.'),p(db.notes[ex]||''),
+p(last?`Last: ${fmt(last)}. Heaviest: ${fmt(heaviest(same))}.`:'No sets yet. Log your first one.'),p(db.notes[ex]||''),
 row(inp(w,'Weight ('+db.unit+')',v=>w=v),inp(r,'Reps',v=>r=v),el('label',{},'Effort',sel(['','6','7','8','9','10'],eff,v=>eff=v,'–'))),
 row(btn('Log set',logSet,true)),el('h2',{id:'timer'}),row(...[60,120,180].map(s=>btn(`Rest ${s/60} min`,()=>rest(s)))),
 row(sel(['',...db.ex],pair,v=>pair=v,'No superset'),btn('Exercise note',()=>{db.notes[ex]=ask('Seat, grip, form cues',db.notes[ex]);save()})),
@@ -89,9 +89,9 @@ h('Settings'),row(btn('Rename lifters',()=>{db.names=db.names.map((n,i)=>ask('Na
 row(btn('Back up',()=>{el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(db)])),download:'lifts-backup.json'}).click()}),btn('Restore',()=>$('#file').click()))]}};
 function finish(){const st=db.start[db.who];if(!st)return alert('Tap Start workout or log a set first.');
 const sets=mine(db.sets).filter(x=>x.t>=st),cardio=mine(db.cardio).filter(x=>x.t>=st);if(!sets.length&&!cardio.length)return alert('Nothing logged yet.');
-const min=+ask('Workout length in minutes',Math.max(1,Math.round((Date.now()-st)/60000)));if(!(min>0))return;
+const min=+ask('Workout length in minutes',Math.max(1,Math.round((Date.now()-st-(db.live?.[db.who]?.st===st?db.live[db.who].off+(db.live[db.who].at?Date.now()-db.live[db.who].at:0):0))/60000)));if(!(min>0))return;
 const by={};sets.forEach(x=>(by[x.ex]??=[]).push(fmt(x)));
-db.workouts.push({who:db.who,t:st,min,done:[...Object.entries(by).map(([n,a])=>n+': '+a.join(', ')),...cardio.map(c=>c.type+': '+c.min+' min')]});
+db.workouts.push({who:db.who,t:st,min,done:[...Object.entries(by).map(([n,a])=>n+': '+a.join(', ')),...cardio.map(c=>c.type+': '+c.min+' min'),...(db.live?.[db.who]?.st===st&&db.live[db.who].note?['Notes: '+db.live[db.who].note]:[])]});
 delete db.start[db.who];clearInterval(tick);tab='Workouts';save()}
 function plates(t){const bar=db.unit==='lb'?45:20;let left=(t-bar)/2,a=[];if(left<0)return'';for(const q of db.unit==='lb'?[45,35,25,10,5,2.5]:[25,20,15,10,5,2.5,1.25])while(left>=q){a.push(q);left-=q}
 return`Barbell plates per side for ${t}: ${a.join(' + ')||'none'}${left?' (not exact)':''}`}
