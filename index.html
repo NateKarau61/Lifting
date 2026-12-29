@@ -103,4 +103,4 @@ $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].tex
 if(confirm('Replace everything on this phone with the backup?')){db=Object.assign(structuredClone(base),d);save()}}catch(x){alert('That is not a lifts backup file.')}e.target.value=''};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 draw();
-</script></body></html>
+</script><script src="features.js"></script></body></html>
