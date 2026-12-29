@@ -2,7 +2,9 @@
 (()=>{
 document.head.append(el('style',{textContent:`:root{color-scheme:dark;--bg:#0d1117;--card:#161d27;--ink:#eaf2f8;--line:#2b3848}body{--c:#0e7490;max-width:760px}
 html,body{overflow-x:hidden}.row>*{min-width:0}p,.item span,.card{overflow-wrap:anywhere}#tabs{display:grid;grid-template-columns:repeat(5,1fr);margin-bottom:16px}#tabs button{padding:8px 2px;font-size:14px}h2{margin-top:28px}#toast:not(:empty){position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:20%;right:20%;text-align:center;background:#22d3ee;color:#06141a;padding:10px;border-radius:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.card b{display:block;font-size:24px;color:#22d3ee}progress{accent-color:#22d3ee}`}));
-const init=()=>{db.weights??=[];db.food??=[];db.prof??={0:{start:265,goal:225}};db.prof[db.who]??={};db.done??={};if(db.names[0]==='Me')db.names[0]='Nate';if(db.names[1]==='Partner')db.names[1]='Bridgette'};
+const init=()=>{db.weights??=[];db.food??=[];db.prof??={0:{start:265,goal:225}};db.prof[db.who]??={};db.done??={};if(!db.presets){db.presets=1;
+for(const[name,old,list]of[['Push','Bench press,Overhead press',[['Bench press','Chest'],['Overhead press','Shoulders'],['Incline dumbbell press','Chest'],['Triceps pushdown','Arms']]],['Pull','Deadlift,Barbell row',[['Deadlift','Back'],['Barbell row','Back'],['Lat pulldown','Back'],['Biceps curl','Arms']]],['Legs','Squat',[['Squat','Legs'],['Romanian deadlift','Legs'],['Leg press','Legs'],['Calf raise','Legs']]],['Full body','',[['Squat','Legs'],['Bench press','Chest'],['Barbell row','Back'],['Overhead press','Shoulders']]]]){
+if(db.tpl[name]&&String(db.tpl[name])!==old)continue;db.tpl[name]=list.map(([x,g])=>{db.ex.includes(x)||db.ex.push(x);db.groups[x]??=g;return x})}}if(db.names[0]==='Me')db.names[0]='Nate';if(db.names[1]==='Partner')db.names[1]='Bridgette'};
 const today=()=>day(Date.now()),num=(q,d)=>{const v=ask(q,d??'');if(v==='')return d;const n=Number(v);if(!(n>=0&&n<100000)){alert('Enter a number, 0 or more.');return d}return n};
 const card=(t,v)=>el('div',{className:'card'},t,el('b',{textContent:v})),grid=(...k)=>el('div',{className:'grid'},...k);
 const e1=s=>Math.round(s.w*(1+(s.r-1)/30));
@@ -62,8 +64,11 @@ h('Personal records'),row(sel(db.ex,ex,v=>{ex=v;draw()},'Exercise')),p(all.lengt
 ...Object.entries(reps).map(([k,r])=>p(`Most reps at ${k}: ${r}`)),chart(strength(ex),'Estimated 1-rep max'),row(btn('Export workouts (CSV)',csv))]};
 const old={...views},lift=old.Lift;Object.keys(views).forEach(k=>delete views[k]);
 Object.assign(views,{Home:home,Lift:()=>{init();const st=db.start[db.who],done=st?db.done[db.who]?.st===st?db.done[db.who].list:[]:[];return[
+h('Preset workouts'),grid(...Object.keys(db.tpl).map(n=>btn(n,()=>{tpl=n;ex=db.tpl[n][0];w=r='';db.start[db.who]??=Date.now();save()},tpl===n))),
+tpl&&db.tpl[tpl]?p(db.tpl[tpl].map(x=>(done.includes(x)?'✓ ':'')+x).join(' → ')):p('Tap a preset to start it. Use Edit workout to change one or make your own.'),
+tpl&&db.tpl[tpl]?row(btn('Delete '+tpl+' preset',()=>{if(confirm('Delete this preset? Logged sets are kept.')){delete db.tpl[tpl];tpl='';save()}})):'',
 st?p(`Completed: ${done.join(', ')||'none yet'}`):p('Tap Start workout, choose an exercise, then log each set.'),
-st?row(btn(done.includes(ex)?ex+' ✓ completed':'Mark '+ex+' complete',()=>{db.done[db.who]={st,list:[...new Set([...done,ex])]};save()}),btn('Discard timer',()=>{if(confirm('Stop this workout timer? Logged sets are kept.')){delete db.start[db.who];save()}})):'',
+st?row(btn(done.includes(ex)?ex+' ✓ completed':'Mark '+ex+' complete',()=>{const list=[...new Set([...done,ex])];db.done[db.who]={st,list};const next=db.tpl[tpl]?.find(x=>!list.includes(x));if(next){ex=next;w=r=''}save()}),btn('Discard timer',()=>{if(confirm('Stop this workout timer? Logged sets are kept.')){delete db.start[db.who];save()}})):'',
 row(btn('Rest 90 sec',()=>rest(90)),btn('Custom rest',()=>{const n=num('Seconds');if(n>0)rest(n)})),...lift()]},Body,Food,Stats,Plan:old.Plan,Progress:old.Progress,Workouts:old.Workouts,More:old.More});
 let audio,bell;const timer=rest;
 rest=sec=>{timer(sec);clearTimeout(bell);try{audio??=new AudioContext();audio.resume();bell=setTimeout(()=>{const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.6)},sec*1000)}catch(e){}};
