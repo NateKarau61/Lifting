@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Our Lifts</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:#eef0f2;--card:#fff;--ink:#171a1f;--line:#c5cad1;--c:#1d4e89}
+@media(prefers-color-scheme:dark){:root{--bg:#15181d;--card:#20252c;--ink:#eef0f2;--line:#3b424c}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:480px;padding:calc(12px + env(safe-area-inset-top)) 14px 40px;background:var(--bg);color:var(--ink);font:16px system-ui}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:46px;min-width:0;width:100%}
+.row{display:flex;gap:6px;margin:8px 0}.row>*{flex:1}.on{background:var(--c);color:#fff}
+h2{font-size:18px;margin:22px 0 6px}p{margin:6px 0}progress{width:100%;accent-color:var(--c)}
+.item{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.item span{flex:1}.item button{width:auto}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal div{padding:6px 0;border-radius:6px}
+svg{width:100%;height:120px}
+</style></head><body>
+<div class="row" id="who"></div><div class="row" id="tabs"></div><main id="m"></main>
+<input id="file" type="file" accept=".json" hidden>
+<script>
+const KEY='ourlifts',G={Squat:'Legs',Deadlift:'Back','Bench press':'Chest','Overhead press':'Shoulders','Barbell row':'Back'};
+const base={names:['Me','Partner'],ex:Object.keys(G),unit:'lb',sets:[],who:0,groups:G,notes:{},goals:{},week:[3,3],cardio:[],body:[],challenge:12,workouts:[],start:{},
+tpl:{Push:['Bench press','Overhead press'],Pull:['Deadlift','Barbell row'],Legs:['Squat']}};
+let db=structuredClone(base);
+try{Object.assign(db,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+let tab='Lift',ex=db.ex[0],tpl='',pair='',w='',r='',eff='',tick,end=0;
+const $=s=>document.querySelector(s),day=t=>new Date(t).toDateString(),kg=s=>s.u==='lb'?s.w*.4536:s.w,fmt=s=>`${s.w} ${s.u} × ${s.r}`;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this phone.')}draw()};
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const h=t=>el('h2',{},t),p=t=>el('p',{},t),row=(...k)=>el('div',{className:'row'},...k),btn=(t,f,on)=>el('button',{textContent:t,onclick:f,className:on?'on':''});
+function sel(list,val,f,label){const s=el('select',{ariaLabel:label},...list.map(n=>new Option(n||label,n)));s.value=val;s.onchange=()=>f(s.value);return s}
+const ask=(q,d='')=>(prompt(q,d)??'').trim();
+const mine=(a,who=db.who)=>a.filter(x=>x.who===who);
+const days=who=>new Set([...mine(db.sets,who),...mine(db.cardio,who)].map(x=>day(x.t)));
+const monday=d=>{d=new Date(d);d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
+const inWeek=(d,m)=>day(monday(d))===day(m);
+const month=t=>new Date(t).getMonth()===new Date().getMonth()&&new Date(t).getFullYear()===new Date().getFullYear();
+const top=a=>a.reduce((m,s)=>!m||kg(s)>kg(m)?s:m,null);
+function item(text,...b){return el('div',{className:'item'},el('span',{textContent:text}),...b)}
+function del(list,x){return btn('Delete',()=>{if(confirm('Delete this entry?')){list.splice(list.indexOf(x),1);save()}})}
+function rest(sec){clearInterval(tick);end=Date.now()+sec*1000;const run=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000)),t=$('#timer');
+if(t)t.textContent=s?`Rest ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Go lift';if(!s){clearInterval(tick);navigator.vibrate?.(400)}};run();tick=setInterval(run,500)}
+function logSet(){if(w===''||+w<0||+r<1)return alert('Enter a weight and at least 1 rep.');
+const s={who:db.who,ex,w:+w,r:+r,u:db.unit,e:eff,t:Date.now()},old=top(mine(db.sets).filter(x=>x.ex===ex));db.start[db.who]??=s.t;db.sets.push(s);
+if(old&&kg(s)>kg(old))alert('New personal record: '+fmt(s));
+if(pair&&pair!==ex){const n=pair;pair=ex;ex=n;w=r=''}else rest(120);save()}
+const views={
+Lift(){const list=tpl?db.tpl[tpl]:db.ex;if(!list.includes(ex)&&ex!==pair)ex=list[0]||db.ex[0];
+const same=mine(db.sets).filter(s=>s.ex===ex),last=same.at(-1);let tip='';
+if(last){const ses=same.filter(s=>day(s.t)===day(last.t)),t=top(ses);
+tip=ses.every(s=>s.r>=8&&(!s.e||s.e<=8))?`Try ${t.w+(t.u==='lb'?5:2.5)} ${t.u} next.`:`Stay at ${t.w} ${t.u} and build reps.`}
+const inp=(v,label,f)=>el('label',{},label,el('input',{type:'number',inputMode:'decimal',value:v,oninput:e=>f(e.target.value)}));
+const wu=+w||last?.w;
+const st=db.start[db.who];return[row(st?btn('Finish and save workout',finish,true):btn('Start workout',()=>{db.start[db.who]=Date.now();save()},true)),p(st?'Workout started at '+new Date(st).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''),
+row(sel(['',...Object.keys(db.tpl)],tpl,v=>{tpl=v;ex=(v?db.tpl[v]:db.ex)[0];draw()},'All exercises'),btn('Edit workout',()=>{const n=ask('Workout name',tpl);if(!n)return;const v=ask('Exercises, separated by commas',(db.tpl[n]||[]).join(', '));if(!v)return;const a=v.split(',').map(x=>x.trim()).filter(Boolean);a.forEach(x=>db.ex.includes(x)||db.ex.push(x));db.tpl[n]=a;tpl=n;save()})),
+row(sel(list.includes(ex)?list:[ex,...list],ex,v=>{ex=v;w=r='';draw()},'Exercise'),btn('New exercise',()=>{const n=ask('Exercise name');if(!n)return;db.ex.includes(n)||db.ex.push(n);db.groups[n]=ask('Muscle group (Legs, Back, Chest…)')||'Other';ex=n;tpl='';save()})),
+p(last?`Last: ${fmt(last)}. Heaviest: ${fmt(top(same))}. ${tip}`:'No sets yet. Log your first one.'),p(db.notes[ex]||''),
+row(inp(w,'Weight ('+db.unit+')',v=>w=v),inp(r,'Reps',v=>r=v),el('label',{},'Effort',sel(['','6','7','8','9','10'],eff,v=>eff=v,'–'))),
+row(btn('Log set',logSet,true)),el('h2',{id:'timer'}),row(...[60,120,180].map(s=>btn(`Rest ${s/60} min`,()=>rest(s)))),
+row(sel(['',...db.ex],pair,v=>pair=v,'No superset'),btn('Exercise note',()=>{db.notes[ex]=ask('Seat, grip, form cues',db.notes[ex]);save()})),
+p(wu?`Warm-up: ${[[.5,8],[.7,5],[.85,3]].map(([f,n])=>`${Math.round(wu*f/5)*5} × ${n}`).join(', ')}`:''),
+p(wu?plates(wu):''),h('Recent sets'),...mine(db.sets).slice(-30).reverse().map(s=>item(`${new Date(s.t).toLocaleDateString()} ${s.ex}: ${fmt(s)}${s.e?' effort '+s.e:''} ${s.note||''}`,
+btn('Edit',()=>{const a=+ask('Weight',s.w),b=+ask('Reps',s.r);if(a>=0&&b>0){s.w=a;s.r=b;s.note=ask('Note',s.note);save()}}),del(db.sets,s)))]},
+Plan(){const now=new Date(),y=now.getFullYear(),mo=now.getMonth(),d=days(db.who),goal=db.week[db.who];
+const count=m=>[...d].filter(x=>inWeek(x,m)).length;let m=monday(now),streak=count(m)>=goal?1:0;
+for(;;){m.setDate(m.getDate()-7);if(count(m)<goal)break;streak++}
+const cells=[...Array((new Date(y,mo,1).getDay()+6)%7)].map(()=>el('div'));
+for(let i=1;i<=new Date(y,mo+1,0).getDate();i++)cells.push(el('div',{textContent:i,className:d.has(day(new Date(y,mo,i)))?'on':''}));
+return[h('This week'),p(`${count(monday(now))} of ${goal} workouts. Streak: ${streak} weeks.`),row(btn('Set weekly goal',()=>{const n=+ask('Workouts per week',goal);if(n>=1&&n<=7){db.week[db.who]=n;save()}})),
+h(now.toLocaleString([], {month:'long',year:'numeric'})),el('div',{className:'cal'},...['M','T','W','T','F','S','S'].map(x=>el('div',{},x)),...cells),
+h('Partner challenge this month'),...db.names.flatMap((n,i)=>{const c=[...days(i)].filter(month).length;return[p(`${n}: ${c} of ${db.challenge}`),el('progress',{max:db.challenge,value:c})]}),
+row(btn('Change challenge',()=>{const n=+ask('Workouts this month',db.challenge);if(n>0){db.challenge=n;save()}})),
+h('Cardio and activities'),row(btn('Log activity',()=>{const type=ask('Activity','Walk'),min=+ask('Minutes');if(type&&min>0){db.cardio.push({who:db.who,type,min,t:Date.now()});save()}})),
+...mine(db.cardio).slice(-10).reverse().map(c=>item(`${new Date(c.t).toLocaleDateString()} ${c.type}, ${c.min} min`,del(db.cardio,c)))]},
+Progress(){const all=mine(db.sets),now=monday(new Date()),by={},groups={};
+all.filter(s=>s.ex===ex).forEach(s=>by[day(s.t)]=Math.max(by[day(s.t)]||0,kg(s)));
+const v=Object.values(by),lo=Math.min(...v),range=Math.max(...v)-lo||1,pts=v.map((y,i)=>`${5+i*290/(v.length-1||1)},${110-(y-lo)/range*100}`);
+const c=el('div');c.innerHTML=`<svg viewBox="0 0 300 120" role="img" aria-label="Heaviest set per day"><polyline fill="none" stroke="#3f7cc4" stroke-width="3" points="${pts.join(' ')}"/></svg>`;
+all.filter(s=>inWeek(s.t,now)).forEach(s=>{const g=db.groups[s.ex]||'Other';groups[g]=(groups[g]||0)+1});
+let prs=0,best={},first={},gain={};all.forEach(s=>{const k=kg(s);if(!month(s.t)){best[s.ex]=Math.max(best[s.ex]||0,k);return}
+if(best[s.ex]&&k>best[s.ex])prs++;best[s.ex]=Math.max(best[s.ex]||0,k);first[s.ex]??=k;gain[s.ex]=Math.max(gain[s.ex]||0,k-first[s.ex])});
+const imp=Object.keys(gain).filter(k=>gain[k]>0).sort((a,b)=>gain[b]-gain[a])[0];
+return[row(sel(db.ex,ex,x=>{ex=x;draw()},'Exercise')),v.length>1?c:p('Log this lift on two days to see a chart.'),
+h('Goals for 2027'),row(btn('Set goal for '+ex,()=>{const n=+ask(`Target weight (${db.unit})`);if(n>0){(db.goals[db.who]??={})[ex]={w:n,u:db.unit};save()}})),
+...Object.entries(db.goals[db.who]||{}).flatMap(([n,g])=>{const t=top(all.filter(s=>s.ex===n));return[p(`${n}: ${t?t.w+' '+t.u:'none yet'} of ${g.w} ${g.u}`),el('progress',{max:kg(g),value:t?kg(t):0})]}),
+h('This month'),p(`${[...days(db.who)].filter(month).length} workouts, ${prs} records, ${mine(db.cardio).filter(x=>month(x.t)).reduce((a,x)=>a+x.min,0)} cardio minutes.`),p('Most improved: '+(imp||'not enough data yet')),
+h('Sets by muscle group this week'),...(Object.keys(groups).length?Object.entries(groups).map(([g,n])=>p(`${g}: ${n}`)):[p('Nothing logged this week.')])]},
+Workouts(){const a=mine(db.workouts);return[h('Saved workouts'),...(a.length?a.slice().reverse().flatMap(x=>[item(`${new Date(x.t).toLocaleDateString()}, ${x.min} min`,del(db.workouts,x)),...x.done.map(p)]):[p('Finish a workout and it shows up here.')])]},
+More(){return[h('Body check-in'),row(btn('Add check-in',()=>{const t=ask('Weight, measurements, sleep, energy');if(t){db.body.push({who:db.who,text:t,t:Date.now()});save()}})),
+...mine(db.body).reverse().map(b=>item(`${new Date(b.t).toLocaleDateString()}: ${b.text}`,del(db.body,b))),
+h('Settings'),row(btn('Rename lifters',()=>{db.names=db.names.map((n,i)=>ask('Name',n)||n);save()}),btn('Units: '+db.unit,()=>{db.unit=db.unit==='lb'?'kg':'lb';w='';save()})),
+row(btn('Back up',()=>{el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(db)])),download:'lifts-backup.json'}).click()}),btn('Restore',()=>$('#file').click()))]}};
+function finish(){const st=db.start[db.who];if(!st)return alert('Tap Start workout or log a set first.');
+const sets=mine(db.sets).filter(x=>x.t>=st),cardio=mine(db.cardio).filter(x=>x.t>=st);if(!sets.length&&!cardio.length)return alert('Nothing logged yet.');
+const min=+ask('Workout length in minutes',Math.max(1,Math.round((Date.now()-st)/60000)));if(!(min>0))return;
+const by={};sets.forEach(x=>(by[x.ex]??=[]).push(fmt(x)));
+db.workouts.push({who:db.who,t:st,min,done:[...Object.entries(by).map(([n,a])=>n+': '+a.join(', ')),...cardio.map(c=>c.type+': '+c.min+' min')]});
+delete db.start[db.who];clearInterval(tick);tab='Workouts';save()}
+function plates(t){const bar=db.unit==='lb'?45:20;let left=(t-bar)/2,a=[];if(left<0)return'';for(const q of db.unit==='lb'?[45,35,25,10,5,2.5]:[25,20,15,10,5,2.5,1.25])while(left>=q){a.push(q);left-=q}
+return`Barbell plates per side for ${t}: ${a.join(' + ')||'none'}${left?' (not exact)':''}`}
+function draw(){document.documentElement.style.setProperty('--c',db.who?'#b3262d':'#1d4e89');
+$('#who').replaceChildren(...db.names.map((n,i)=>btn(n,()=>{db.who=i;w=r='';save()},i===db.who)));
+$('#tabs').replaceChildren(...Object.keys(views).map(n=>btn(n,()=>{tab=n;draw()},n===tab)));
+$('#m').replaceChildren(...views[tab]())}
+$('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.sets)||!Array.isArray(d.ex)||!Array.isArray(d.names))throw 0;
+if(confirm('Replace everything on this phone with the backup?')){db=Object.assign(structuredClone(base),d);save()}}catch(x){alert('That is not a lifts backup file.')}e.target.value=''};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+draw();
+</script></body></html>
