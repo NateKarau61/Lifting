@@ -109,5 +109,25 @@ warm.length?p('Warm-ups today: '+warm.map(fmt).join(', ')):'',...base,h('Plate c
 views.Workouts=()=>{const list=mine(db.workouts).slice().reverse().map(x=>{const names=x.done.map(d=>d.split(': ')[0]).filter(d=>db.ex.includes(d));
 const c=el('div',{className:'card'},el('b',{textContent:`${new Date(x.t).toLocaleDateString()} · ${x.min} min`}),...x.done.map(p),row(btn('Repeat',()=>{if(!names.length)return alert('No lifts to repeat.');tpl='Repeat workout';db.tpl[tpl]=names;ex=names[0];tab='Lift';save()}),del(db.workouts,x)));return c});
 return[h('Workout history'),el('input',{placeholder:'Search exercise, note or date',ariaLabel:'Search workouts',oninput:e=>list.forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(e.target.value.toLowerCase()))}),...(list.length?list:[p('Finish a workout and it shows up here.')])]};
+const full=views.Lift;let sub='Train';
+const HOW={Squat:'Bar on upper back, feet about shoulder width. Sit down and back, knees following toes, then stand up.','Bench press':'Feet flat, shoulder blades back. Lower the bar to mid chest, then press up. Use a spotter or safety bars.',Deadlift:'Bar over mid foot, back flat. Push the floor away and stand tall. Keep the bar close.','Overhead press':'Brace your stomach and press from the shoulders to overhead without leaning back.','Barbell row':'Hinge forward with a flat back and pull the bar to your lower ribs.','Incline dumbbell press':'On an inclined bench, press the dumbbells up and lower them slowly.','Triceps pushdown':'Elbows by your sides, straighten your arms, return slowly.','Lat pulldown':'Pull the bar to your upper chest, driving elbows down. Avoid swinging.','Biceps curl':'Elbows still, curl up, lower slowly.','Romanian deadlift':'Soft knees, push hips back with a flat back until you feel your hamstrings, then stand.','Leg press':'Feet shoulder width. Lower under control and do not lock your knees hard.','Calf raise':'Rise onto your toes, pause, lower all the way.','Lateral raise':'With light weights, raise arms out to shoulder height, then lower slowly.'};
+function area(label,val,onSave){const t=el('textarea',{value:val||'',ariaLabel:label,placeholder:label,rows:3,style:'width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px'});return[t,row(btn('Save note',()=>onSave(t.value.trim())))]}
+function train(){const names=Object.keys(db.tpl),list=tpl&&db.tpl[tpl]?db.tpl[tpl]:db.ex;if(!list.includes(ex))ex=list[0]||db.ex[0];
+const st=db.start[db.who],mineS=mine(db.sets).filter(x=>x.ex===ex),done=mineS.filter(x=>st&&x.t>=st),last=mineS.at(-1),n=next();
+const inp=(label,v,f)=>el('label',{},label,el('input',{type:'number',inputMode:'decimal',ariaLabel:label,value:v,oninput:e=>f(e.target.value)}));
+return[h('1. Pick a workout'),grid(...names.map(x=>btn(x,()=>{tpl=x;ex=db.tpl[x][0];w=r='';save()},tpl===x))),
+h('2. Pick an exercise'),grid(...list.map(x=>btn((st&&mine(db.sets).some(y=>y.ex===x&&y.t>=st)?'✓ ':'')+x,()=>{ex=x;w=r='';draw()},ex===x))),
+h(ex),p(HOW[ex]||'No how-to for this lift yet. Add your own note below.'),
+p(last?`Last time: ${fmt(last)}.`:'First time: pick a light weight you could lift about 12 times with good form.'),
+n?row(btn(`Fill in suggestion: ${n.w} ${db.unit} × ${n.r}`,()=>{w=String(n.w);r=String(n.r);draw()})):'',
+h('3. Do a set, then log it'),row(inp('Weight ('+db.unit+')',w,v=>w=v),inp('Reps (times lifted)',r,v=>r=v)),row(btn('Log set',logSet,true)),el('h2',{id:'timer'}),
+p(done.length?`Sets logged this workout: ${done.map(fmt).join(', ')}`:'Aim for 3 sets. Rest starts after you log one.'),
+h('My notes for '+ex),...area('Seat height, grip, how it felt',db.notes[ex],v=>{db.notes[ex]=v;save()}),
+h('4. Done?'),row(btn('Finish and save workout',finish,true))]}
+function notes(){db.journal??=[];return[h('My notes'),...area('Goals, soreness, questions…','',v=>{if(!v)return alert('Write something first.');db.journal.push({who:db.who,t:Date.now(),text:v});save()}),
+...mine(db.journal).slice().reverse().map(x=>item(`${new Date(x.t).toLocaleDateString()}: ${x.text}`,del(db.journal,x))),mine(db.journal).length?'':p('No notes yet.')]}
+const guide=()=>[h('New to lifting?'),p('A rep is one lift. A set is a group of reps done without stopping.'),p('Start with Full body, 2 or 3 days a week, with a rest day between.'),p('Do a few easy warm-up reps first. Pick a weight that leaves you 2 or 3 good reps in the tank.'),p('Add reps before adding weight.'),p('Stop if you feel sharp pain, chest pain or dizziness. Ask a coach to check your form.'),h('How to do each lift'),...Object.entries(HOW).flatMap(([n,t])=>[el('b',{textContent:n}),p(t)])];
+views.Lift=()=>{const all=full(),pages={Train:train,Notes:notes,Guide:guide,'All tools':()=>all};
+return[grid(...Object.keys(pages).map(n=>btn(n,()=>{sub=n;build=null;draw()},sub===n))),...pages[sub]()]};
 tab='Home';init();draw();
 })();
